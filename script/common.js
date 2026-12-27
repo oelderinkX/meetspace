@@ -63,7 +63,7 @@ function getTime(time) {
 	datetime.setHours(timeSplit[0]);
 	datetime.setMinutes(timeSplit[1]);
 
-	var strTime = dateFormat(datetime, "h:MM tt");
+	var strTime = dateFormat.default(datetime, "h:MM tt");
 
 	return strTime;
 }
