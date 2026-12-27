@@ -1,4 +1,4 @@
-import dateFormat from dateformat;
+import dateFormat from "dateformat";
 
 const webpage_url = '/';
 module.exports.webpage_url = webpage_url;
