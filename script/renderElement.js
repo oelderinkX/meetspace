@@ -1,36 +1,3 @@
-var dateFormat = require('dateformat');
-
-function getTime(time) {
-	var datetime = new Date();
-
-	var timeSplit = time.split(":");
-
-	datetime.setHours(timeSplit[0]);
-	datetime.setMinutes(timeSplit[1]);
-
-	var strTime = dateFormat(datetime, "h:MM tt");
-
-	return strTime;
-}
-
-function getDay(day) {
-	if (day == 0) {
-		return "Sunday";
-	} else if (day == 1) {
-		return "Monday";
-	} else if (day == 2) {
-		return "Tuesday";
-	} else if (day == 3) {
-		return "Wednesday";
-	} else if (day == 4) {
-		return "Thursday";
-	} else if (day == 5) {
-		return "Friday";
-	} else {
-		return "Saturday";
-	}
-}
-
 ///
 /// Need to add daylight savings
 ///
