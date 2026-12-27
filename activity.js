@@ -32,8 +32,6 @@ function renderPage(country, region, city, game, req, res) {
 	const username = req.cookies['username'];
 	const sessionId = req.cookies['sessionId'];
 	
-	const action = req.body.action;
-
 	getUrl(country, region, city, game);
 
 	webpage = renderElement.login(webpage, username, common.webpage_url);
