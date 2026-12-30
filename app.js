@@ -10,17 +10,16 @@ const port = process.env.PORT || 80
 const pool = new pg.Pool(common.postgresConfig());
 console.log('port number is: ' + port);
 
-const cronjob = cron.scheduleJob('0 0 */6 * * *', function(fireDate){
+const cronjob = cron.scheduleJob('0 0 */6 * * *', async function(fireDate){
 	console.log('cron job running...');
+
 	const sql = "SELECT meetspace.reset_activities();"
-	pool.connect(function(err, connection, done) {
-		connection.query(sql, function(err, result) {
-			done();
-			if (err) {
-				console.error(err);
-			}
-		});
-	});
+
+	const client = await pool.connect();
+	await client.query(sql);
+	client.release();
+
+	console.log('cron job finished.');
 });
 
 app.use(favicon(__dirname + '/favicon.ico'));
