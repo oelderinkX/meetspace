@@ -24,13 +24,12 @@ function getUrl(country, region, city, game) {
 	return url;
 }
 
-function renderPage(country, region, city, game, req, res) {
+async function renderPage(country, region, city, game, req, res) {
 	const email = req.cookies['email'];
-
-	let webpage = style1Page;
-
 	const username = req.cookies['username'];
 	const sessionId = req.cookies['sessionId'];
+
+	let webpage = style1Page;
 	
 	getUrl(country, region, city, game);
 
@@ -40,162 +39,152 @@ function renderPage(country, region, city, game, req, res) {
 
 	let sql = "SELECT * FROM meetspace.find_activity($1, $2, $3, $4);"
 
-	pool.connect(function(err, client, done) {
-		if(err) {
-			console.log("ERROR! " + err);
-		}
+	const client = await pool.connect();
+	const result = await client.query(sql, [country, region, city, game]);
 
-		client.query(sql, [country, region, city, game], function(err, result) {
-			if (err) {
-				console.log("errors!");
-			} else {
-				if (result.rows.length == 1) {
-					var showjoin = 'none';
-					var showunjoin = 'none';
-					var showattend = 'none';
-					var showunattend = 'none';
-					var showchannel = 'none';
-					var showpost = 'none';
-					var showinvite = 'none';
-					var showedit = 'none';
-					var showmessaging = 'none';
-					var actionlink = '/' + country;
-					if (region) {
-						actionlink += '/' + region;
-					}
-					actionlink += '/' + city;
-					actionlink += '/' + game;
-
-					var activityId = result.rows[0].ret_activityid;
-					var title = result.rows[0].ret_title;
-					var time = result.rows[0].ret_time;
-					var day = result.rows[0].ret_day;
-					game = result.rows[0].ret_game;
-					description = result.rows[0].ret_description;
-
-					sql = "SELECT * FROM meetspace.get_activity_details($1, $2, $3);"
-
-					client.query(sql, [email, sessionId, activityId], function(err, result) {
-						if (err) {
-							console.log("error fail");
-						} else {
-							var isJoined = result.rows[0].ret_joined;
-							var isAttending = result.rows[0].ret_attended;
-							var isAdmin = result.rows[0].ret_admin;
-						
-							if (isJoined) {
-								showunjoin = '';
-								showpost = 'inline';
-								showinvite = 'inline';
-								showchannel = 'inline';
-								showmessaging = 'inline';
-
-								if (isAttending) {
-									showunattend = 'inline';
-								} else {
-									showattend = 'inline';
-								}
-								
-								if (isAdmin) {
-									showreset = 'inline';
-									showedit = 'inline';
-									showreset = 'inline';
-								}
-							} else {
-								if (username && sessionId) {
-									showjoin = '';
-									showchannel = 'inline';
-								}
-							}
-
-							webpage = common.replaceAll(webpage, '!%TITLE%!', title);
-							webpage = webpage.replace('!%TIME%!', common.getDay(day) + ' ' + common.getTime(time));
-
-							webpage = webpage.replace('!%DESCRIPTION%!', description);
-							webpage = common.replaceAll(webpage, '!%ACTION%!', actionlink);
-							webpage = common.replaceAll(webpage, '!%ACTIVITYID%!', activityId);
-
-							webpage = common.replaceAll(webpage, '!%SHOWJOIN%!', showjoin);
-							webpage = common.replaceAll(webpage, '!%SHOWUNJOIN%!', showunjoin);
-							webpage = common.replaceAll(webpage, '!%SHOWATTEND%!', showattend);
-							webpage = common.replaceAll(webpage, '!%SHOWUNATTEND%!', showunattend);
-							webpage = common.replaceAll(webpage, '!%SHOWMESSAGING%!', showmessaging);
-							webpage = common.replaceAll(webpage, '!%SHOWEDIT%!', showedit);
-							webpage = common.replaceAll(webpage, '!%SHOWCHANNEL%!', showchannel);
-
-							webpage = webpage.replace('!%SHOWPOST%!', showpost);
-							webpage = webpage.replace('!%SHOWINVITE%!', showinvite);
-
-							webpage = webpage.replace('!%COUNTRY%!',country);
-							webpage = webpage.replace('!%REGION%!',region);
-							webpage = webpage.replace('!%CITY%!',city);
-							webpage = webpage.replace('!%GAME%!',game);
-
-							res.cookie('activity' , actionlink);
-
-							done();
-							res.send(webpage);
-						}
-					});
-			} else if (result.rows.length == 0) {
-				var noactivityPage = infoPage;
-
-				if (game) {
-					var message = 'No activty for ' + game + '.  Would you like to create it? <a href="/newactivity" class="btn btn-primary" role="button">Create</a>';
-					noactivityPage = noactivityPage.replace('!%MESSAGE%!', message);
-				} else {
-					var message = 'No activties in your area.  Would you like to create one? <a href="/newactivity" class="btn btn-primary" role="button">Create</a>';
-					noactivityPage = noactivityPage.replace('!%MESSAGE%!', message);
-				}
-
-				done();
-				res.send(noactivityPage);
-			} else if (result.rows.length > 1) {
-				webpage = listPage;
-
-				webpage = renderElement.breadcrumb(webpage, country, region, city, game);
-
-				var titlelist = [];
-				var gamelist = [];
-				var citylist = [];
-				var regionlist = [];
-				var countrylist = [];
-				var descriptionlist = [];
-				var linklist = [];
-				var numberofplayerslist = [];
-
-				for (var i = 0; i < result.rows.length; i++) {
-					var title = result.rows[i].ret_title;
-					game = result.rows[i].ret_game;
-					city = result.rows[i].ret_city;
-					region = result.rows[i].ret_region;
-					country = result.rows[i].ret_country;
-					description = result.rows[i].ret_description;
-					var numberofplayers = result.rows[i].ret_number_of_players;
-
-					var link = getUrl(country, region, city, game);
-
-					titlelist.push(title);
-					gamelist.push(game);
-					citylist.push(city);
-					regionlist.push(region);
-					countrylist.push(country);
-					descriptionlist.push(description);
-					linklist.push(link);
-					numberofplayerslist.push(numberofplayers);
-				}
-
-				webpage = renderElement.activities(webpage, titlelist, gamelist, citylist, regionlist, countrylist, descriptionlist, linklist, numberofplayerslist);
-
-				done();
-				res.send(webpage);
+	if (result) {
+		if (result.rows.length == 1) {
+			let showjoin = 'none';
+			let showunjoin = 'none';
+			let showattend = 'none';
+			let showunattend = 'none';
+			let showchannel = 'none';
+			let showpost = 'none';
+			let showinvite = 'none';
+			let showedit = 'none';
+			let showmessaging = 'none';
+			let actionlink = '/' + country;
+			if (region) {
+				actionlink += '/' + region;
 			}
+			actionlink += '/' + city;
+			actionlink += '/' + game;
+
+			const activityId = result.rows[0].ret_activityid;
+			const title = result.rows[0].ret_title;
+			const time = result.rows[0].ret_time;
+			const day = result.rows[0].ret_day;
+			game = result.rows[0].ret_game;
+			const description = result.rows[0].ret_description;
+
+			sql = "SELECT * FROM meetspace.get_activity_details($1, $2, $3);"
+
+			const result2 = await client.query(sql, [email, sessionId, activityId]);
+
+			const isJoined = result2.rows[0].ret_joined;
+			const isAttending = result2.rows[0].ret_attended;
+			const isAdmin = result2.rows[0].ret_admin;
+				
+			if (isJoined) {
+				showunjoin = '';
+				showpost = 'inline';
+				showinvite = 'inline';
+				showchannel = 'inline';
+				showmessaging = 'inline';
+
+				if (isAttending) {
+					showunattend = 'inline';
+				} else {
+					showattend = 'inline';
+				}
+				
+				if (isAdmin) {
+					showreset = 'inline';
+					showedit = 'inline';
+					showreset = 'inline';
+				}
+			} else {
+				if (username && sessionId) {
+					showjoin = '';
+					showchannel = 'inline';
+				}
+			}
+
+			webpage = common.replaceAll(webpage, '!%TITLE%!', title);
+			webpage = webpage.replace('!%TIME%!', common.getDay(day) + ' ' + common.getTime(time));
+
+			webpage = webpage.replace('!%DESCRIPTION%!', description);
+			webpage = common.replaceAll(webpage, '!%ACTION%!', actionlink);
+			webpage = common.replaceAll(webpage, '!%ACTIVITYID%!', activityId);
+
+			webpage = common.replaceAll(webpage, '!%SHOWJOIN%!', showjoin);
+			webpage = common.replaceAll(webpage, '!%SHOWUNJOIN%!', showunjoin);
+			webpage = common.replaceAll(webpage, '!%SHOWATTEND%!', showattend);
+			webpage = common.replaceAll(webpage, '!%SHOWUNATTEND%!', showunattend);
+			webpage = common.replaceAll(webpage, '!%SHOWMESSAGING%!', showmessaging);
+			webpage = common.replaceAll(webpage, '!%SHOWEDIT%!', showedit);
+			webpage = common.replaceAll(webpage, '!%SHOWCHANNEL%!', showchannel);
+
+			webpage = webpage.replace('!%SHOWPOST%!', showpost);
+			webpage = webpage.replace('!%SHOWINVITE%!', showinvite);
+
+			webpage = webpage.replace('!%COUNTRY%!',country);
+			webpage = webpage.replace('!%REGION%!',region);
+			webpage = webpage.replace('!%CITY%!',city);
+			webpage = webpage.replace('!%GAME%!',game);
+
+			res.cookie('activity' , actionlink);
+
+			client.release();
+			res.send(webpage);
+		} else if (result.rows.length == 0) {
+			var noactivityPage = infoPage;
+
+			if (game) {
+				var message = 'No activty for ' + game + '.  Would you like to create it? <a href="/newactivity" class="btn btn-primary" role="button">Create</a>';
+				noactivityPage = noactivityPage.replace('!%MESSAGE%!', message);
+			} else {
+				var message = 'No activties in your area.  Would you like to create one? <a href="/newactivity" class="btn btn-primary" role="button">Create</a>';
+				noactivityPage = noactivityPage.replace('!%MESSAGE%!', message);
+			}
+
+			client.release();
+			res.send(noactivityPage);
+		} else if (result.rows.length > 1) {
+			webpage = listPage;
+
+			webpage = renderElement.breadcrumb(webpage, country, region, city, game);
+
+			const titlelist = [];
+			const gamelist = [];
+			const citylist = [];
+			const regionlist = [];
+			const countrylist = [];
+			const descriptionlist = [];
+			const linklist = [];
+			const numberofplayerslist = [];
+
+			for (var i = 0; i < result.rows.length; i++) {
+				const title = result.rows[i].ret_title;
+				game = result.rows[i].ret_game;
+				city = result.rows[i].ret_city;
+				region = result.rows[i].ret_region;
+				country = result.rows[i].ret_country;
+				const description = result.rows[i].ret_description;
+				const numberofplayers = result.rows[i].ret_number_of_players;
+
+				const link = getUrl(country, region, city, game);
+
+				titlelist.push(title);
+				gamelist.push(game);
+				citylist.push(city);
+				regionlist.push(region);
+				countrylist.push(country);
+				descriptionlist.push(description);
+				linklist.push(link);
+				numberofplayerslist.push(numberofplayers);
+			}
+
+			webpage = renderElement.activities(webpage, titlelist, gamelist, citylist, regionlist, countrylist, descriptionlist, linklist, numberofplayerslist);
+
+			client.release();
+			res.send(webpage);
 		}
-	}); });
+	}
 }
 
 module.exports = function(app) {
-	app.get('/{*activity}', urlencodedParser, function(req, res) {
+	app.get('/{*activity}', urlencodedParser, async function(req, res) {
 		const url = req.url;
 		const params = url.split("/");
 
@@ -222,7 +211,7 @@ module.exports = function(app) {
 			game = params[4];
 		}
 		
-		renderPage(country, region, city, game, req, res);
+		await renderPage(country, region, city, game, req, res);
 	});
 
 
